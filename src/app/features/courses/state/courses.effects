@@ -1,0 +1,135 @@
+import { Injectable } from "@angular/core";
+import { Actions, createEffect, ofType } from "@ngrx/effects";
+import { Store } from "@ngrx/store";
+import { createCourse, createCourseSuccess, deleteCourse, deleteCourseSuccess, readCourses, readCoursesSuccess, updateCourse, updateCourseSuccess } from "./courses.actions";
+import { catchError, filter, map, mergeMap, of, switchMap, withLatestFrom } from "rxjs";
+import { CourseService } from "../sevices/course.service";
+import { ICourse } from "../models/course.model";
+import { setError, setLoading } from "src/app/shared/state/shared.action";
+import { SelectedCoursesLoaded } from "./courses.selector";
+import { Update } from "@ngrx/entity";
+
+@Injectable()
+export class CourseEffect {
+
+    constructor(private store: Store, private actions$: Actions, private courseService: CourseService) { }
+
+    // Create New Course Effect
+    createCourse$ = createEffect(() => {
+        return this.actions$.pipe(
+            ofType(createCourse),
+            mergeMap((action) => {
+                this.store.dispatch(setLoading({ value: true }));
+                return this.courseService.createCourse(action.course).pipe(
+                    map((res) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        const course: ICourse = { ...action.course, id: res.name };
+                        return createCourseSuccess({ course });
+                    }), catchError((error) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        const message = 'Something went wrong. Course cannot be created.';
+                        return of(setError({ message }));
+                    }),
+                );
+            }),
+        )
+    });
+
+    // Get Courses
+    getCourses$ = createEffect(() => {
+        return this.actions$.pipe(
+            ofType(readCourses),
+            withLatestFrom(this.store.select(SelectedCoursesLoaded)), // [actions, loaded]
+            filter(([_, loaded]) => !loaded),
+            switchMap((action) => {
+                this.store.dispatch(setLoading({ value: true }));
+                return this.courseService.getCourses().pipe(
+                    map((responce) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        return readCoursesSuccess({ courses: responce })
+                    }),
+                    catchError((error) => {
+                        console.log(error);
+                        this.store.dispatch(setLoading({ value: false }));
+                        const message = `Something went wrong. Can't fetch all courses`;
+                        return of(setError({ message }));
+                    })
+                )
+            }),
+        )
+    });
+
+    // Get Course Effect By Id 
+    // getCourseById$ = createEffect(() => {
+    //     return this.actions$.pipe(
+    //         ofType(ROUTER_NAVIGATED),
+    //         filter((router: RouterNavigatedAction) => {
+    //             return router.payload.routerState.url.startsWith('/courses/course/')
+    //         }),
+    //         map((router: RouterNavigatedAction) => {
+    //             return router.payload.routerState['params']['id'];
+    //         }),
+    //         switchMap((id) => {
+    //             this.store.dispatch(setLoading({ value: true }));
+    //             return this.courseService.getCourseById(id).pipe(
+    //                 map((course) => {
+    //                     this.store.dispatch(setLoading({ value: false }));
+    //                     const courseObj:ICourse = { ...course, id };
+    //                     return createCourseSuccess({ course: courseObj });
+    //                     // return of();
+    //                 }), catchError((error) => {
+    //                     this.store.dispatch(setLoading({ value: false }));
+    //                     const message = `Something went wrong. Can't courses details`;
+    //                     return of(setError({ message }));
+    //                 })
+    //             );
+    //         }),
+    //     )
+    // })
+
+    // Update Course Effect
+    updateCourse$ = createEffect(() => {
+        return this.actions$.pipe(
+            ofType(updateCourse),
+            mergeMap((action) => {
+                this.store.dispatch(setLoading({ value: true }));
+                return this.courseService.updateCoures(action.course).pipe(
+                    map((responce) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        const updatedCourse: Update<ICourse> = {
+                            id: action.course.id,
+                            changes: { ...action.course }
+                        }
+                        return updateCourseSuccess({ course: updatedCourse })
+                    }),
+                    catchError((error) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        const message = `Something went wrong. Can't update the courses`;
+                        return of(setError({ message }));
+                    })
+                )
+            })
+        )
+    });
+
+    // Delete Course Effect
+    deleteCourses$ = createEffect(() => {
+        return this.actions$.pipe(
+            ofType(deleteCourse),
+            mergeMap((action) => {
+                this.store.dispatch(setLoading({ value: true }));
+                return this.courseService.deleteCoures(action.id).pipe(
+                    map((responce) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        return deleteCourseSuccess({ id: action.id });
+                    }),
+                    catchError((error) => {
+                        this.store.dispatch(setLoading({ value: false }));
+                        const message = `Something went wrong. can;t delete courses`;
+                        return of(setError({ message }));
+                    })
+                )
+            })
+        )
+    })
+}
